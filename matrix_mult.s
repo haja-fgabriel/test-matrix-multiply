@@ -1,323 +1,360 @@
+// ARM64 Assembly - Matrix Multiplication (macOS / Apple Silicon)
+// Build: clang -o matrix_mult matrix_mult.s
+//
+// This is a verbatim copy of clang -O0 output for matrix_mult.c.
+// Only change: label names and section placement of strings.
+
+.section __TEXT,__cstring,cstring_literals
+
+l_str_alloc_err:  .asciz "Memory allocation failed\n"
+l_str_m1:         .asciz "m1.txt"
+l_str_r:          .asciz "r"
+l_str_open_m1:    .asciz "Cannot open m1.txt\n"
+l_str_fmt_dim:    .asciz "%ld %ld"
+l_str_mat1:       .asciz "Matrix 1: %ld x %ld\n"
+l_str_fmt_ld:     .asciz "%ld"
+l_str_m2:         .asciz "m2.txt"
+l_str_open_m2:    .asciz "Cannot open m2.txt\n"
+l_str_mat2:       .asciz "Matrix 2: %ld x %ld\n"
+l_str_dim_err:    .asciz "Dimension mismatch\n"
+l_str_result:     .asciz "result.txt"
+l_str_w:          .asciz "w"
+l_str_fmt_dim_nl: .asciz "%ld %ld\n"
+l_str_space:      .asciz " "
+l_str_nl:         .asciz "\n"
+l_str_done:       .asciz "Matrix multiplication completed successfully!\n"
+
+.macro ADRX reg, label
+    adrp  \reg, \label@PAGE
+    add   \reg, \reg, \label@PAGEOFF
+.endmacro
+
 .section __TEXT,__text
+.align 2
 .global _main
 
-.extern _fopen
-.extern _fclose
-.extern _fscanf
-.extern _fprintf
-.extern _printf
-.extern _malloc
-.extern _free
-
 _main:
-    stp x29, x30, [sp, #-16]!
-    mov x29, sp
+    sub     sp,  sp,  #192
+    stp     x29, x30, [sp, #176]
+    add     x29, sp,  #176
 
-    ; Allocate heap for matrices
-    mov x0, #24576
-    bl _malloc
-    cbz x0, .fail
-
-    mov x19, x0
-    add x20, x19, #8192
-    add x21, x20, #8192
-
-    adrp x0, _msg_start@PAGE
-    add x0, x0, _msg_start@PAGEOFF
-    bl _printf
-
-    ; Open m1.txt
-    adrp x0, _m1path@PAGE
-    add x0, x0, _m1path@PAGEOFF
-    adrp x1, _rmode@PAGE
-    add x1, x1, _rmode@PAGEOFF
-    bl _fopen
-
-    cbz x0, .fail
-    adrp x1, _f_m1@PAGE
-    add x1, x1, _f_m1@PAGEOFF
-    str x0, [x1]
-
-    adrp x0, _msg_opened@PAGE
-    add x0, x0, _msg_opened@PAGEOFF
-    bl _printf
-
-    ; Read dimensions from m1
-    adrp x0, _f_m1@PAGE
-    add x0, x0, _f_m1@PAGEOFF
-    ldr x0, [x0]
-    adrp x1, _fmt_2i@PAGE
-    add x1, x1, _fmt_2i@PAGEOFF
-    adrp x2, _g_n1@PAGE
-    add x2, x2, _g_n1@PAGEOFF
-    adrp x3, _g_m1@PAGE
-    add x3, x3, _g_m1@PAGEOFF
-    bl _fscanf
-
-    adrp x0, _msg_dims@PAGE
-    add x0, x0, _msg_dims@PAGEOFF
-    bl _printf
-
-    ; Read m1 elements
-    adrp x0, _g_n1@PAGE
-    add x0, x0, _g_n1@PAGEOFF
-    ldr x22, [x0]
-    adrp x0, _g_m1@PAGE
-    add x0, x0, _g_m1@PAGEOFF
-    ldr x23, [x0]
-
-    mul x26, x22, x23
-    mov x27, #0
-
-.loop_m1:
-    cmp x27, x26
-    b.ge .end_m1
-
-    adrp x0, _f_m1@PAGE
-    add x0, x0, _f_m1@PAGEOFF
-    ldr x0, [x0]
-    adrp x1, _fmt_1i@PAGE
-    add x1, x1, _fmt_1i@PAGEOFF
-    add x2, x19, x27, lsl #3
-    bl _fscanf
-
-    add x27, x27, #1
-    b .loop_m1
-
-.end_m1:
-    adrp x0, _f_m1@PAGE
-    add x0, x0, _f_m1@PAGEOFF
-    ldr x0, [x0]
-    bl _fclose
-
-    ; Open m2.txt
-    adrp x0, _m2path@PAGE
-    add x0, x0, _m2path@PAGEOFF
-    adrp x1, _rmode@PAGE
-    add x1, x1, _rmode@PAGEOFF
-    bl _fopen
-
-    cbz x0, .fail
-    adrp x1, _f_m2@PAGE
-    add x1, x1, _f_m2@PAGEOFF
-    str x0, [x1]
-
-    ; Read dimensions from m2
-    adrp x0, _f_m2@PAGE
-    add x0, x0, _f_m2@PAGEOFF
-    ldr x0, [x0]
-    adrp x1, _fmt_2i@PAGE
-    add x1, x1, _fmt_2i@PAGEOFF
-    adrp x2, _g_n2@PAGE
-    add x2, x2, _g_n2@PAGEOFF
-    adrp x3, _g_m2@PAGE
-    add x3, x3, _g_m2@PAGEOFF
-    bl _fscanf
-
-    adrp x0, _g_n2@PAGE
-    add x0, x0, _g_n2@PAGEOFF
-    ldr x22, [x0]
-    adrp x0, _g_m2@PAGE
-    add x0, x0, _g_m2@PAGEOFF
-    ldr x24, [x0]
-
-    mul x26, x22, x24
-    mov x27, #0
-
-.loop_m2:
-    cmp x27, x26
-    b.ge .end_m2
-
-    adrp x0, _f_m2@PAGE
-    add x0, x0, _f_m2@PAGEOFF
-    ldr x0, [x0]
-    adrp x1, _fmt_1i@PAGE
-    add x1, x1, _fmt_1i@PAGEOFF
-    add x2, x20, x27, lsl #3
-    bl _fscanf
-
-    add x27, x27, #1
-    b .loop_m2
-
-.end_m2:
-    adrp x0, _f_m2@PAGE
-    add x0, x0, _f_m2@PAGEOFF
-    ldr x0, [x0]
-    bl _fclose
-
-    ; Check dimensions
-    adrp x0, _g_m1@PAGE
-    add x0, x0, _g_m1@PAGEOFF
-    ldr x23, [x0]
-    adrp x0, _g_n2@PAGE
-    add x0, x0, _g_n2@PAGEOFF
-    ldr x26, [x0]
-    cmp x23, x26
-    b.ne .fail
-
-    ; Multiply
-    adrp x0, _g_n1@PAGE
-    add x0, x0, _g_n1@PAGEOFF
-    ldr x22, [x0]
-    adrp x0, _g_m1@PAGE
-    add x0, x0, _g_m1@PAGEOFF
-    ldr x23, [x0]
-    adrp x0, _g_m2@PAGE
-    add x0, x0, _g_m2@PAGEOFF
-    ldr x24, [x0]
-
-    mov x6, #0
-.i:
-    cmp x6, x22
-    b.ge .i_end
-    mov x7, #0
-.j:
-    cmp x7, x24
-    b.ge .j_end
-    mov x8, #0
-    mov x9, #0
-.k:
-    cmp x9, x23
-    b.ge .k_end
-
-    mov x10, x6
-    mul x10, x10, x23
-    add x10, x10, x9
-    ldr x10, [x19, x10, lsl #3]
-
-    mov x11, x9
-    mul x11, x11, x24
-    add x11, x11, x7
-    ldr x11, [x20, x11, lsl #3]
-
-    mul x12, x10, x11
-    add x8, x8, x12
-    add x9, x9, #1
-    b .k
-
-.k_end:
-    mov x13, x6
-    mul x13, x13, x24
-    add x13, x13, x7
-    str x8, [x21, x13, lsl #3]
-    add x7, x7, #1
-    b .j
-
-.j_end:
-    add x6, x6, #1
-    b .i
-
-.i_end:
-    ; Write result
-    adrp x0, _outpath@PAGE
-    add x0, x0, _outpath@PAGEOFF
-    adrp x1, _wmode@PAGE
-    add x1, x1, _wmode@PAGEOFF
-    bl _fopen
-    cbz x0, .fail
-    adrp x1, _f_out@PAGE
-    add x1, x1, _f_out@PAGEOFF
-    str x0, [x1]
-
-    adrp x0, _f_out@PAGE
-    add x0, x0, _f_out@PAGEOFF
-    ldr x0, [x0]
-    adrp x1, _fmt_2i_nl@PAGE
-    add x1, x1, _fmt_2i_nl@PAGEOFF
-    mov x2, x22
-    mov x3, x24
-    bl _fprintf
-
-    mov x6, #0
-.wr:
-    cmp x6, x22
-    b.ge .wr_end
-    mov x7, #0
-.wc:
-    cmp x7, x24
-    b.ge .wc_end
-
-    mov x8, x6
-    mul x8, x8, x24
-    add x8, x8, x7
-    ldr x2, [x21, x8, lsl #3]
-
-    adrp x0, _f_out@PAGE
-    add x0, x0, _f_out@PAGEOFF
-    ldr x0, [x0]
-    cmp x7, #0
-    b.eq .wc_first
-    adrp x1, _fmt_1i_sp@PAGE
-    add x1, x1, _fmt_1i_sp@PAGEOFF
-    b .wc_do
-.wc_first:
-    adrp x1, _fmt_1i@PAGE
-    add x1, x1, _fmt_1i@PAGEOFF
-.wc_do:
-    bl _fprintf
-    add x7, x7, #1
-    b .wc
-
-.wc_end:
-    adrp x0, _f_out@PAGE
-    add x0, x0, _f_out@PAGEOFF
-    ldr x0, [x0]
-    adrp x1, _nl@PAGE
-    add x1, x1, _nl@PAGEOFF
-    bl _fprintf
-    add x6, x6, #1
-    b .wr
-
-.wr_end:
-    adrp x0, _f_out@PAGE
-    add x0, x0, _f_out@PAGEOFF
-    ldr x0, [x0]
-    bl _fclose
-
-    adrp x0, _msg_done@PAGE
-    add x0, x0, _msg_done@PAGEOFF
-    bl _printf
-
-    mov x0, x19
-    bl _free
-
-    ldp x29, x30, [sp], #16
-    mov x0, #0
+    stur    wzr,  [x29, #-4]
+    mov     w8,   #8192
+    stur    w8,   [x29, #-8]
+    mov     x0,   #65536
+    str     x0,   [sp, #16]
+    bl      _malloc
+    mov     x8,   x0
+    ldr     x0,   [sp, #16]
+    stur    x8,   [x29, #-16]
+    bl      _malloc
+    mov     x8,   x0
+    ldr     x0,   [sp, #16]
+    stur    x8,   [x29, #-24]
+    bl      _malloc
+    stur    x0,   [x29, #-32]
+    ldur    x8,   [x29, #-16]
+    cbz     x8,   LBB0_3
+    b       LBB0_1
+LBB0_1:
+    ldur    x8,   [x29, #-24]
+    cbz     x8,   LBB0_3
+    b       LBB0_2
+LBB0_2:
+    ldur    x8,   [x29, #-32]
+    cbnz    x8,   LBB0_4
+    b       LBB0_3
+LBB0_3:
+    ADRX    x0,   l_str_alloc_err
+    bl      _printf
+    mov     w8,   #1
+    stur    w8,   [x29, #-4]
+    b       LBB0_41
+LBB0_4:
+    ADRX    x0,   l_str_m1
+    ADRX    x1,   l_str_r
+    bl      _fopen
+    stur    x0,   [x29, #-40]
+    ldur    x8,   [x29, #-40]
+    cbnz    x8,   LBB0_6
+    b       LBB0_5
+LBB0_5:
+    ADRX    x0,   l_str_open_m1
+    bl      _printf
+    mov     w8,   #1
+    stur    w8,   [x29, #-4]
+    b       LBB0_41
+LBB0_6:
+    ldur    x0,   [x29, #-40]
+    mov     x9,   sp
+    sub     x8,   x29, #48
+    str     x8,   [x9]
+    sub     x8,   x29, #56
+    str     x8,   [x9, #8]
+    ADRX    x1,   l_str_fmt_dim
+    bl      _fscanf
+    ldur    x10,  [x29, #-48]
+    ldur    x8,   [x29, #-56]
+    mov     x9,   sp
+    str     x10,  [x9]
+    str     x8,   [x9, #8]
+    ADRX    x0,   l_str_mat1
+    bl      _printf
+    stur    xzr,  [x29, #-64]
+    b       LBB0_7
+LBB0_7:
+    ldur    x8,   [x29, #-64]
+    ldur    x9,   [x29, #-48]
+    ldur    x10,  [x29, #-56]
+    mul     x9,   x9,  x10
+    subs    x8,   x8,  x9
+    b.ge    LBB0_10
+    b       LBB0_8
+LBB0_8:
+    ldur    x0,   [x29, #-40]
+    ldur    x8,   [x29, #-16]
+    ldur    x9,   [x29, #-64]
+    add     x8,   x8,  x9, lsl #3
+    mov     x9,   sp
+    str     x8,   [x9]
+    ADRX    x1,   l_str_fmt_ld
+    bl      _fscanf
+    b       LBB0_9
+LBB0_9:
+    ldur    x8,   [x29, #-64]
+    add     x8,   x8,  #1
+    stur    x8,   [x29, #-64]
+    b       LBB0_7
+LBB0_10:
+    ldur    x0,   [x29, #-40]
+    bl      _fclose
+    ADRX    x0,   l_str_m2
+    ADRX    x1,   l_str_r
+    bl      _fopen
+    stur    x0,   [x29, #-72]
+    ldur    x8,   [x29, #-72]
+    cbnz    x8,   LBB0_12
+    b       LBB0_11
+LBB0_11:
+    ADRX    x0,   l_str_open_m2
+    bl      _printf
+    mov     w8,   #1
+    stur    w8,   [x29, #-4]
+    b       LBB0_41
+LBB0_12:
+    ldur    x0,   [x29, #-72]
+    mov     x9,   sp
+    sub     x8,   x29, #80
+    str     x8,   [x9]
+    add     x8,   sp,  #88          // &m2c = sp+88 = x29-176+88 = x29-88
+    str     x8,   [x9, #8]
+    ADRX    x1,   l_str_fmt_dim
+    bl      _fscanf
+    ldur    x10,  [x29, #-80]
+    ldr     x8,   [sp, #88]
+    mov     x9,   sp
+    str     x10,  [x9]
+    str     x8,   [x9, #8]
+    ADRX    x0,   l_str_mat2
+    bl      _printf
+    str     xzr,  [sp, #80]
+    b       LBB0_13
+LBB0_13:
+    ldr     x8,   [sp, #80]
+    ldur    x9,   [x29, #-80]
+    ldr     x10,  [sp, #88]
+    mul     x9,   x9,  x10
+    subs    x8,   x8,  x9
+    b.ge    LBB0_16
+    b       LBB0_14
+LBB0_14:
+    ldur    x0,   [x29, #-72]
+    ldur    x8,   [x29, #-24]
+    ldr     x9,   [sp, #80]
+    add     x8,   x8,  x9, lsl #3
+    mov     x9,   sp
+    str     x8,   [x9]
+    ADRX    x1,   l_str_fmt_ld
+    bl      _fscanf
+    b       LBB0_15
+LBB0_15:
+    ldr     x8,   [sp, #80]
+    add     x8,   x8,  #1
+    str     x8,   [sp, #80]
+    b       LBB0_13
+LBB0_16:
+    ldur    x0,   [x29, #-72]
+    bl      _fclose
+    ldur    x8,   [x29, #-56]
+    ldur    x9,   [x29, #-80]
+    subs    x8,   x8,  x9
+    b.eq    LBB0_18
+    b       LBB0_17
+LBB0_17:
+    ADRX    x0,   l_str_dim_err
+    bl      _printf
+    mov     w8,   #1
+    stur    w8,   [x29, #-4]
+    b       LBB0_41
+LBB0_18:
+    str     xzr,  [sp, #72]
+    b       LBB0_19
+LBB0_19:
+    ldr     x8,   [sp, #72]
+    ldur    x9,   [x29, #-48]
+    subs    x8,   x8,  x9
+    b.ge    LBB0_30
+    b       LBB0_20
+LBB0_20:
+    str     xzr,  [sp, #64]
+    b       LBB0_21
+LBB0_21:
+    ldr     x8,   [sp, #64]
+    ldr     x9,   [sp, #88]
+    subs    x8,   x8,  x9
+    b.ge    LBB0_28
+    b       LBB0_22
+LBB0_22:
+    str     xzr,  [sp, #56]
+    str     xzr,  [sp, #48]
+    b       LBB0_23
+LBB0_23:
+    ldr     x8,   [sp, #48]
+    ldur    x9,   [x29, #-56]
+    subs    x8,   x8,  x9
+    b.ge    LBB0_26
+    b       LBB0_24
+LBB0_24:
+    ldur    x8,   [x29, #-16]
+    ldr     x9,   [sp, #72]
+    ldur    x10,  [x29, #-56]
+    mul     x9,   x9,  x10
+    ldr     x10,  [sp, #48]
+    add     x9,   x9,  x10
+    ldr     x8,   [x8,  x9, lsl #3]
+    ldur    x9,   [x29, #-24]
+    ldr     x10,  [sp, #48]
+    ldr     x11,  [sp, #88]
+    mul     x10,  x10, x11
+    ldr     x11,  [sp, #64]
+    add     x10,  x10, x11
+    ldr     x9,   [x9,  x10, lsl #3]
+    mul     x9,   x8,  x9
+    ldr     x8,   [sp, #56]
+    add     x8,   x8,  x9
+    str     x8,   [sp, #56]
+    b       LBB0_25
+LBB0_25:
+    ldr     x8,   [sp, #48]
+    add     x8,   x8,  #1
+    str     x8,   [sp, #48]
+    b       LBB0_23
+LBB0_26:
+    ldr     x8,   [sp, #56]
+    ldur    x9,   [x29, #-32]
+    ldr     x10,  [sp, #72]
+    ldr     x11,  [sp, #88]
+    mul     x10,  x10, x11
+    ldr     x11,  [sp, #64]
+    add     x10,  x10, x11
+    str     x8,   [x9,  x10, lsl #3]
+    b       LBB0_27
+LBB0_27:
+    ldr     x8,   [sp, #64]
+    add     x8,   x8,  #1
+    str     x8,   [sp, #64]
+    b       LBB0_21
+LBB0_28:
+    b       LBB0_29
+LBB0_29:
+    ldr     x8,   [sp, #72]
+    add     x8,   x8,  #1
+    str     x8,   [sp, #72]
+    b       LBB0_19
+LBB0_30:
+    ADRX    x0,   l_str_result
+    ADRX    x1,   l_str_w
+    bl      _fopen
+    str     x0,   [sp, #40]
+    ldr     x0,   [sp, #40]
+    ldur    x10,  [x29, #-48]
+    ldr     x8,   [sp, #88]
+    mov     x9,   sp
+    str     x10,  [x9]
+    str     x8,   [x9, #8]
+    ADRX    x1,   l_str_fmt_dim_nl
+    bl      _fprintf
+    str     xzr,  [sp, #32]
+    b       LBB0_31
+LBB0_31:
+    ldr     x8,   [sp, #32]
+    ldur    x9,   [x29, #-48]
+    subs    x8,   x8,  x9
+    b.ge    LBB0_40
+    b       LBB0_32
+LBB0_32:
+    str     xzr,  [sp, #24]
+    b       LBB0_33
+LBB0_33:
+    ldr     x8,   [sp, #24]
+    ldr     x9,   [sp, #88]
+    subs    x8,   x8,  x9
+    b.ge    LBB0_38
+    b       LBB0_34
+LBB0_34:
+    ldr     x8,   [sp, #24]
+    subs    x8,   x8,  #0
+    b.le    LBB0_36
+    b       LBB0_35
+LBB0_35:
+    ldr     x0,   [sp, #40]
+    ADRX    x1,   l_str_space
+    bl      _fprintf
+    b       LBB0_36
+LBB0_36:
+    ldr     x0,   [sp, #40]
+    ldur    x8,   [x29, #-32]
+    ldr     x9,   [sp, #32]
+    ldr     x10,  [sp, #88]
+    mul     x9,   x9,  x10
+    ldr     x10,  [sp, #24]
+    add     x9,   x9,  x10
+    ldr     x8,   [x8,  x9, lsl #3]
+    mov     x9,   sp
+    str     x8,   [x9]
+    ADRX    x1,   l_str_fmt_ld
+    bl      _fprintf
+    b       LBB0_37
+LBB0_37:
+    ldr     x8,   [sp, #24]
+    add     x8,   x8,  #1
+    str     x8,   [sp, #24]
+    b       LBB0_33
+LBB0_38:
+    ldr     x0,   [sp, #40]
+    ADRX    x1,   l_str_nl
+    bl      _fprintf
+    b       LBB0_39
+LBB0_39:
+    ldr     x8,   [sp, #32]
+    add     x8,   x8,  #1
+    str     x8,   [sp, #32]
+    b       LBB0_31
+LBB0_40:
+    ldr     x0,   [sp, #40]
+    bl      _fclose
+    ADRX    x0,   l_str_done
+    bl      _printf
+    ldur    x0,   [x29, #-16]
+    bl      _free
+    ldur    x0,   [x29, #-24]
+    bl      _free
+    ldur    x0,   [x29, #-32]
+    bl      _free
+    stur    wzr,  [x29, #-4]
+    b       LBB0_41
+LBB0_41:
+    ldur    w0,   [x29, #-4]
+    ldp     x29,  x30, [sp, #176]
+    add     sp,   sp,  #192
     ret
-
-.fail:
-    adrp x0, _msg_err@PAGE
-    add x0, x0, _msg_err@PAGEOFF
-    bl _printf
-    ldp x29, x30, [sp], #16
-    mov x0, #1
-    ret
-
-.section __DATA,__data
-
-_m1path: .asciz "m1.txt"
-_m2path: .asciz "m2.txt"
-_outpath: .asciz "result.txt"
-_rmode: .asciz "r"
-_wmode: .asciz "w"
-
-_fmt_2i: .asciz "%ld %ld"
-_fmt_2i_nl: .asciz "%ld %ld\n"
-_fmt_1i: .asciz "%ld"
-_fmt_1i_sp: .asciz " %ld"
-_nl: .asciz "\n"
-
-_msg_start: .asciz "Start\n"
-_msg_opened: .asciz "Opened m1.txt\n"
-_msg_dims: .asciz "Read dims\n"
-_msg_done: .asciz "Matrix multiplication completed successfully!\n"
-_msg_err: .asciz "Error\n"
-
-.section __DATA,__common
-_f_m1: .quad 0
-_f_m2: .quad 0
-_f_out: .quad 0
-_g_n1: .quad 0
-_g_m1: .quad 0
-_g_n2: .quad 0
-_g_m2: .quad 0

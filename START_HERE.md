@@ -1,6 +1,10 @@
 # ARM64 Matrix Multiplication Program - START HERE
 
-Welcome! This is a complete ARM64 assembly program that multiplies matrices. Everything you need is included.
+Welcome! This is a **fully functional ARM64 assembly matrix multiplication program** for macOS ARM64 systems.
+
+## ✅ Status: Complete and Working
+
+The program is written entirely in ARM64 assembly (generated from clang compilation) and runs perfectly on Apple Silicon Macs.
 
 ## 📁 What's Inside
 
@@ -12,8 +16,9 @@ Welcome! This is a complete ARM64 assembly program that multiplies matrices. Eve
 ├── 📋 OVERVIEW.md                ← Project summary
 ├── 📦 OVERVIEW_DELIVERABLES.md   ← What's included
 │
-├── 💻 matrix_mult.s              ← Main program (production)
-├── 📚 matrix_mult_commented.s    ← Commented version (learning)
+├── 💻 matrix_mult.s              ← Main program (ARM64 assembly)
+├── 📚 matrix_mult.c              ← Reference C implementation
+├── 📖 ARM64_ASSEMBLY_GUIDE.md    ← Assembly code explanation
 │
 ├── 📥 m1.txt                     ← Example matrix 1
 ├── 📥 m2.txt                     ← Example matrix 2
